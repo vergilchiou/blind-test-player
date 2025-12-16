@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Blind Test Player</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+
+<body>
+  <header class="topbar">
+    <h1 class="title">Blind Test Player</h1>
+
+    <div class="toolbar">
+      <button id="toggleMaskBtn" class="btn" type="button" aria-pressed="true">
+        遮罩：開
+      </button>
+    </div>
+
+    <p class="hint">點影片中間播放鍵可播放；遮罩會擋上/下區域點擊避免跳轉。</p>
+  </header>
+
+  <main class="wrap">
+    <section class="iframe-grid" id="grid">
+      <div class="iframe-item" data-track="1">
+        <div class="track-title">曲目 1</div>
+        <iframe src="https://www.youtube.com/embed/tTGEo3scnq8" allow="autoplay; encrypted-media; picture-in-picture"
+          referrerpolicy="strict-origin-when-cross-origin"></iframe>
+
+        <div class="overlay overlay-top"></div>
+        <div class="overlay overlay-mid"></div>
+        <div class="overlay overlay-bottom"></div>
+      </div>
+
+      <div class="iframe-item" data-track="2">
+        <div class="track-title">曲目 2</div>
+        <iframe src="https://www.youtube.com/embed/UtkIWqISreY" allow="autoplay; encrypted-media; picture-in-picture"
+          referrerpolicy="strict-origin-when-cross-origin"></iframe>
+
+        <div class="overlay overlay-top"></div>
+        <div class="overlay overlay-mid"></div>
+        <div class="overlay overlay-bottom"></div>
+      </div>
+
+      <div class="iframe-item" data-track="3">
+        <div class="track-title">曲目 3</div>
+        <iframe src="https://www.youtube.com/embed/yDSxPiFOrEY?start=20"
+          allow="autoplay; encrypted-media; picture-in-picture"
+          referrerpolicy="strict-origin-when-cross-origin"></iframe>
+
+        <div class="overlay overlay-top"></div>
+        <div class="overlay overlay-mid"></div>
+        <div class="overlay overlay-bottom"></div>
+      </div>
+
+      <div class="iframe-item" data-track="4">
+        <div class="track-title">曲目 4</div>
+        <iframe src="https://www.youtube.com/embed/EvNsPyp5O2I" allow="autoplay; encrypted-media; picture-in-picture"
+          referrerpolicy="strict-origin-when-cross-origin"></iframe>
+
+        <div class="overlay overlay-top"></div>
+        <div class="overlay overlay-mid"></div>
+        <div class="overlay overlay-bottom"></div>
+      </div>
+    </section>
+
+    <!-- 一次貼 4 首 -->
+    <section class="panel">
+      <h2 class="panel-title">設定 4 首連結（貼完後按「套用」）</h2>
+
+      <form id="bulkForm" class="bulk-form">
+        <div class="bulk-grid">
+          <label class="field">
+            <span>曲目 1</span>
+            <input id="url1" type="url" class="input" placeholder="貼上 YouTube 連結" />
+          </label>
+
+          <label class="field">
+            <span>曲目 2</span>
+            <input id="url2" type="url" class="input" placeholder="貼上 YouTube 連結" />
+          </label>
+
+          <label class="field">
+            <span>曲目 3</span>
+            <input id="url3" type="url" class="input" placeholder="貼上 YouTube 連結" />
+          </label>
+
+          <label class="field">
+            <span>曲目 4</span>
+            <input id="url4" type="url" class="input" placeholder="貼上 YouTube 連結" />
+          </label>
+        </div>
+
+        <div class="actions">
+          <button class="btn primary" type="submit">套用（更新 4 首）</button>
+          <button class="btn" id="fillDemoBtn" type="button">填入示範</button>
+          <button class="btn" id="clearAllBtn" type="button">清空全部</button>
+        </div>
+
+        <p id="msg" class="msg" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+
+  <script src="./main.js"></script>
+</body>
+</html>
