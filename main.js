@@ -18,6 +18,16 @@ function setMsg(text, type) {
 }
 
 /**
+ * ✅ localStorage key（你可以改，但改了舊的就讀不到）
+ * - tracks: 儲存 4 首的「watch url」或「原始輸入」
+ * - maskOff: 儲存遮罩狀態
+ */
+const STORAGE_KEYS = {
+  tracks: 'blindTestPlayer.tracks.v1',
+  maskOff: 'blindTestPlayer.maskOff.v1',
+};
+
+/**
  * 解析 YouTube URL → embed URL
  * 支援：
  * - watch?v=
@@ -120,6 +130,107 @@ function syncInputsFromIframes() {
   });
 }
 
+/* -------------------------------------------------------
+ * ✅ 新增：localStorage 存取（核心）
+ * ----------------------------------------------------- */
+
+/** 讀取已儲存的 tracks（回傳長度 4 的陣列或 null） */
+function loadTracksFromStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.tracks);
+    if (!raw) return null;
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return null;
+
+    // 確保至少 4 格，不夠補空字串
+    const fixed = Array.from({ length: 4 }, (_, i) => (typeof arr[i] === 'string' ? arr[i] : ''));
+    return fixed;
+  } catch {
+    return null;
+  }
+}
+
+/** 儲存目前 inputs（存「input.value」即可；watch url 或原始輸入都行） */
+function saveTracksToStorage() {
+  const arr = urlInputs.map(i => (i.value || '').trim());
+  try {
+    localStorage.setItem(STORAGE_KEYS.tracks, JSON.stringify(arr));
+  } catch {
+    // localStorage 滿了或被禁用，就算了（不影響主功能）
+  }
+}
+
+/** 把 storage 裡的 tracks 套用到 iframe + 回填 input */
+function applyTracks(tracks, { showMsg = false } = {}) {
+  let updated = 0;
+  const errors = [];
+
+  tracks.forEach((raw, idx) => {
+    const trackNo = idx + 1;
+    const value = (raw || '').trim();
+    if (!value) return;
+
+    const embedUrl = toYouTubeEmbedUrl(value);
+    if (!embedUrl) {
+      errors.push(`曲目 ${trackNo}：儲存的連結無效（已略過）`);
+      return;
+    }
+
+    const ok = updateTrack(trackNo, embedUrl);
+    if (!ok) {
+      errors.push(`曲目 ${trackNo}：找不到播放器區塊（已略過）`);
+      return;
+    }
+
+    // 回填成可讀的 watch url
+    urlInputs[idx].value = embedToWatchUrl(embedUrl) || value;
+    updated++;
+  });
+
+  if (showMsg) {
+    if (errors.length) setMsg(errors.join('；'), 'err');
+    else if (updated > 0) setMsg(`已從瀏覽器記憶體自動載入 ${updated} 首 ✅`, 'ok');
+  }
+}
+
+/** ✅ 進站時：優先使用 localStorage 的 tracks；沒有才用 iframe 現狀 */
+function bootLoad() {
+  const saved = loadTracksFromStorage();
+
+  if (saved && saved.some(v => v && v.trim())) {
+    applyTracks(saved, { showMsg: false }); // 你想要提示可改 true
+  } else {
+    // 第一次來或沒存過：就用原本 iframe 的示範內容回填 input
+    syncInputsFromIframes();
+  }
+}
+
+/* -------------------------------------------------------
+ * ✅ 遮罩狀態也順便記起來（你不需要可刪）
+ * ----------------------------------------------------- */
+function loadMaskState() {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.maskOff) === '1';
+  } catch {
+    return false;
+  }
+}
+function saveMaskState(isOff) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.maskOff, isOff ? '1' : '0');
+  } catch { }
+}
+function applyMaskState(isOff) {
+  const body = document.body;
+  body.classList.toggle('mask-off', isOff);
+  const maskOn = !isOff;
+  toggleMaskBtn?.setAttribute('aria-pressed', String(maskOn));
+  if (toggleMaskBtn) toggleMaskBtn.textContent = `遮罩：${maskOn ? '開' : '關'}`;
+}
+
+/* -------------------------------------------------------
+ * 表單：套用 + ✅ 存 storage
+ * ----------------------------------------------------- */
 bulkForm.addEventListener('submit', (e) => {
   e.preventDefault();
   setMsg('');
@@ -131,7 +242,7 @@ bulkForm.addEventListener('submit', (e) => {
     const trackNo = idx + 1;
     const raw = input.value.trim();
 
-    // 允許空白：不更新那一格（但你也可以改成「必填」）
+    // 允許空白：不更新那一格
     if (!raw) return;
 
     const embedUrl = toYouTubeEmbedUrl(raw);
@@ -146,9 +257,8 @@ bulkForm.addEventListener('submit', (e) => {
       return;
     }
 
-    // ✅ 套用後：輸入框顯示「目前使用中的連結」，不清空
+    // ✅ 套用後：輸入框顯示「目前使用中的連結」
     input.value = embedToWatchUrl(embedUrl) || raw;
-
     updated++;
   });
 
@@ -162,7 +272,10 @@ bulkForm.addEventListener('submit', (e) => {
     return;
   }
 
-  setMsg(`已更新 ${updated} 首 ✅（空白的曲目不會變動）`, 'ok');
+  // ✅ 關鍵：成功套用後把 4 個 input 全部存起來
+  saveTracksToStorage();
+
+  setMsg(`已更新 ${updated} 首 ✅（空白的曲目不會變動；重新整理也不會跑掉）`, 'ok');
 });
 
 // demo / clear
@@ -171,12 +284,20 @@ fillDemoBtn.addEventListener('click', () => {
   urlInputs[1].value = 'https://www.youtube.com/watch?v=UtkIWqISreY';
   urlInputs[2].value = 'https://www.youtube.com/watch?v=yDSxPiFOrEY&t=20';
   urlInputs[3].value = 'https://www.youtube.com/watch?v=EvNsPyp5O2I';
-  setMsg('已填入示範連結（可直接按「套用」）。', 'ok');
+
+  // ✅ 你點 demo 的當下也存起來（不然 refresh 又回別的）
+  saveTracksToStorage();
+
+  setMsg('已填入示範連結（也已保存；可直接按「套用」）。', 'ok');
 });
 
 clearAllBtn.addEventListener('click', () => {
   urlInputs.forEach(i => (i.value = ''));
-  setMsg('已清空全部輸入。', 'ok');
+
+  // ✅ 清空也要存，不然 refresh 又回舊資料
+  saveTracksToStorage();
+
+  setMsg('已清空全部輸入（也已保存）。', 'ok');
 });
 
 // 遮罩開關：用 body.mask-off 控制
@@ -187,7 +308,13 @@ toggleMaskBtn.addEventListener('click', () => {
   const maskOn = !isOff;
   toggleMaskBtn.setAttribute('aria-pressed', String(maskOn));
   toggleMaskBtn.textContent = `遮罩：${maskOn ? '開' : '關'}`;
+
+  // ✅ 保存遮罩狀態
+  saveMaskState(isOff);
 });
 
-// 進站就同步一次
-syncInputsFromIframes();
+/* -------------------------------------------------------
+ * ✅ 進站啟動：先套用遮罩狀態，再載入 tracks
+ * ----------------------------------------------------- */
+applyMaskState(loadMaskState());
+bootLoad();
